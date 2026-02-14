@@ -4,6 +4,8 @@ class AuthService
 {
     public static function login(string $email, string $password): bool
     {
+        Logger::info("Login attempt: {$email}");
+
         $db = Database::conn();
 
         $stmt = $db->prepare("
@@ -17,11 +19,18 @@ class AuthService
 
         $user = $stmt->get_result()->fetch_assoc();
 
-        if (!$user || !$user['is_active']) {
+        if (!$user) {
+            Logger::warning("Login failed (user not found): {$email}");
+            return false;
+        }
+
+        if (!$user['is_active']) {
+            Logger::warning("Login blocked (inactive user): {$email}");
             return false;
         }
 
         if (!password_verify($password, $user['password_hash'])) {
+            Logger::warning("Login failed (invalid password): {$email}");
             return false;
         }
 
@@ -37,6 +46,8 @@ class AuthService
         $db->query(
             "UPDATE users SET last_login_at = NOW() WHERE id = {$user['id']}"
         );
+
+        Logger::info("Login success: {$email}");
 
         return true;
     }
